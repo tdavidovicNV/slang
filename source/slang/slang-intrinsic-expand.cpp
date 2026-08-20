@@ -792,6 +792,71 @@ const char* IntrinsicExpandContext::_emitSpecial(const char* cursor)
             }
         }
         break;
+
+    case 'F':
+        {
+            // Texture-fetch template type: behaves like `$T<n>` (the element type of the
+            // texture operand at index n), except that a 3-component vector element type is
+            // emitted as its 4-component form. CUDA's texture-fetch template family
+            // (`__nv_itex_trait<T>`) only instantiates scalar / 2- / 4-component result types,
+            // never 3-component, so `Texture3D<float3>.SampleLevel` must instantiate the fetch
+            // with `float4` and narrow the result afterwards (see `$R`). Scalar / 2- /
+            // 4-component element types are emitted unchanged, leaving those already-valid
+            // fetches byte-for-byte identical.
+            Index argIndex = parseNat() + m_argIndexOffset;
+            SLANG_RELEASE_ASSERT(m_argCount > argIndex);
+
+            IRType* type = m_args[argIndex].get()->getDataType();
+            if (auto baseTextureType = as<IRTextureType>(type))
+            {
+                type = baseTextureType->getElementType();
+            }
+
+            if (auto vectorType = as<IRVectorType>(type);
+                vectorType && getIntVal(vectorType->getElementCount()) == 3)
+            {
+                m_emitter->emitVectorTypeName(vectorType->getElementType(), 4);
+            }
+            else
+            {
+                m_emitter->emitType(type);
+            }
+        }
+        break;
+
+    case 'R':
+        {
+            // Narrow a 4-component texture-fetch result back to a 3-component element type;
+            // the inverse of the widening `$F` performs. When the texture element type of
+            // operand n is a 3-component vector, the fetch was instantiated as a 4-component
+            // result (see `$F`), so this opens a `_slang_vector_reshape<Elem, 3, Elem, 4>(`
+            // wrapper that the trailing paren-closing loop finishes. All four template
+            // arguments are spelled explicitly because `_slang_vector_reshape`'s source-vector
+            // parameters live in a non-deduced context (`GetVectorTypeImpl<>::type` in
+            // `slang-cuda-prelude.h`) and cannot be deduced from the native 4-vector the fetch
+            // returns. For any other width this emits nothing, leaving the fetch untouched.
+            Index argIndex = parseNat() + m_argIndexOffset;
+            SLANG_RELEASE_ASSERT(m_argCount > argIndex);
+
+            IRType* type = m_args[argIndex].get()->getDataType();
+            if (auto baseTextureType = as<IRTextureType>(type))
+            {
+                type = baseTextureType->getElementType();
+            }
+
+            if (auto vectorType = as<IRVectorType>(type);
+                vectorType && getIntVal(vectorType->getElementCount()) == 3)
+            {
+                m_writer->emit("_slang_vector_reshape<");
+                m_emitter->emitType(vectorType->getElementType());
+                m_writer->emit(", 3, ");
+                m_emitter->emitType(vectorType->getElementType());
+                m_writer->emit(", 4>(");
+                m_openParenCount++;
+            }
+        }
+        break;
+
     case 'P':
         // Type-based prefix as used for CUDA and C++ targets
         {
