@@ -22,6 +22,9 @@ bool performMandatoryEarlyInlining(IRModule* module, HashSet<IRInst*>* modifiedF
 /// Inline any call sites to functions marked `[ForceInline]`
 void performForceInlining(IRModule* module);
 
+/// Inline forced call sites, optionally leaving user-written `[ForceInline]` requests for CUDA.
+void performForceInlining(IRModule* module, bool deferUserForceInline);
+
 /// Inline any call sites to functions marked `[ForceInline]` inside `func`.
 bool performForceInlining(IRGlobalValueWithCode* func);
 

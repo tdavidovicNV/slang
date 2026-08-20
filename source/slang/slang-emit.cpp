@@ -1703,7 +1703,7 @@ Result linkAndOptimizeIR(
     }
 
     // Inline calls to any functions marked with [__unsafeInlineEarly] or [ForceInline].
-    SLANG_PASS(performForceInlining);
+    SLANG_PASS(performForceInlining, isCUDATarget(targetRequest));
 
     // Specialization can introduce dead code that could trip
     // up downstream passes like type legalization, so we
@@ -2521,7 +2521,7 @@ Result linkAndOptimizeIR(
         SLANG_PASS(lowerImmutableBufferLoadForCUDA, targetProgram);
     }
 
-    SLANG_PASS(performForceInlining);
+    SLANG_PASS(performForceInlining, isCUDATarget(targetRequest));
 
     if (emitSpirvDirectly)
     {

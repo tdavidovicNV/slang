@@ -2187,6 +2187,12 @@ local insts = {
 				},
 			},
 			{
+				UserForceInline = {
+					-- Marks ForceInline decorations that came from a user-written attribute so CUDA can defer them to NVRTC.
+					struct_name = "UserForceInlineDecoration",
+				},
+			},
+			{
 				AllowPreTranslationInlining = {
 					-- This decoration indicates the callee should be inlined after translation passes,
 					-- Typically, this is because the callee has non-trivial values associated with it that need to be preserved 

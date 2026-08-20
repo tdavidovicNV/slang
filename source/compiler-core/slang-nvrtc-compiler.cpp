@@ -31,7 +31,14 @@ typedef enum
     NVRTC_ERROR_NO_NAME_EXPRESSIONS_AFTER_COMPILATION = 8,
     NVRTC_ERROR_NO_LOWERED_NAMES_BEFORE_COMPILATION = 9,
     NVRTC_ERROR_NAME_EXPRESSION_NOT_VALID = 10,
-    NVRTC_ERROR_INTERNAL_ERROR = 11
+    NVRTC_ERROR_INTERNAL_ERROR = 11,
+    NVRTC_ERROR_TIME_FILE_WRITE_FAILED = 12,
+    NVRTC_ERROR_NO_PCH_CREATE_ATTEMPTED = 13,
+    NVRTC_ERROR_PCH_CREATE_HEAP_EXHAUSTED = 14,
+    NVRTC_ERROR_PCH_CREATE = 15,
+    NVRTC_ERROR_CANCELLED = 16,
+    NVRTC_ERROR_TIME_TRACE_FILE_WRITE_FAILED = 17,
+    NVRTC_ERROR_BUSY = 18
 } nvrtcResult;
 
 typedef struct _nvrtcProgram* nvrtcProgram;
@@ -48,7 +55,10 @@ typedef struct _nvrtcProgram* nvrtcProgram;
     x(nvrtcResult, nvrtcGetProgramLogSize, (nvrtcProgram prog, size_t *logSizeRet)) \
     x(nvrtcResult, nvrtcGetProgramLog, (nvrtcProgram prog, char *log))\
     x(nvrtcResult, nvrtcAddNameExpression, (nvrtcProgram prog, const char * const name_expression)) \
-    x(nvrtcResult, nvrtcGetLoweredName, (nvrtcProgram prog, const char *const name_expression, const char** lowered_name))
+    x(nvrtcResult, nvrtcGetLoweredName, (nvrtcProgram prog, const char *const name_expression, const char** lowered_name)) \
+    x(nvrtcResult, nvrtcSetPCHHeapSize, (size_t size)) \
+    x(nvrtcResult, nvrtcGetPCHCreateStatus, (nvrtcProgram prog)) \
+    x(nvrtcResult, nvrtcGetPCHHeapSizeRequired, (nvrtcProgram prog, size_t* size))
 // clang-format on
 
 } // namespace nvrtc
@@ -195,6 +205,11 @@ SlangResult NVRTCDownstreamCompiler::init(ISlangSharedLibrary* library)
     int major, minor;
     m_nvrtcVersion(&major, &minor);
     m_desc.version.set(major, minor);
+
+    // This benchmark branch targets NVRTC 12.8+ and always reserves enough process-global
+    // storage for the Slang prelude PCH. Avoiding the normal compatibility and retry policy is
+    // intentional: the branch measures the compile-time ceiling with the winning path forced.
+    SLANG_NVRTC_RETURN_ON_FAIL(m_nvrtcSetPCHHeapSize(size_t(256) * 1024 * 1024));
     return SLANG_OK;
 }
 
@@ -1202,20 +1217,15 @@ SlangResult NVRTCDownstreamCompiler::compile(
     //    default: break;
     //}
 
-    switch (options.floatingPointMode)
-    {
-    case FloatingPointMode::Default:
-        break;
-    case FloatingPointMode::Precise:
-        {
-            break;
-        }
-    case FloatingPointMode::Fast:
-        {
-            cmdLine.addArg("--use_fast_math");
-            break;
-        }
-    }
+    // This experimental Falcor2 build always selects NVRTC's fastest floating-point path so the
+    // capture suite can measure its compilation-time ceiling independently of Slang option
+    // plumbing. This intentionally changes floating-point semantics.
+    cmdLine.addArg("--use_fast_math");
+
+    // CUDA 12.8 and newer can retain an automatic precompiled header across NVRTC program
+    // compilations in this process. The experiment runs on CUDA 13.3, so compatibility fallback
+    // for older NVRTC versions is intentionally omitted.
+    cmdLine.addArg("-pch");
 
     // Add defines
     for (const auto& define : options.defines)

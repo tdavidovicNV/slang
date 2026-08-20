@@ -14641,6 +14641,7 @@ struct DeclLoweringVisitor : DeclVisitor<DeclLoweringVisitor, LoweredValInfo>
             else if (as<ForceInlineAttribute>(modifier))
             {
                 getBuilder()->addDecoration(irFunc, kIROp_ForceInlineDecoration);
+                getBuilder()->addDecoration(irFunc, kIROp_UserForceInlineDecoration);
                 isInline = true;
             }
             else if (auto intrinsicOp = as<IntrinsicOpModifier>(modifier))

@@ -450,6 +450,14 @@ void CUDASourceEmitter::emitFunctionPreambleImpl(IRInst* inst)
     else
     {
         m_writer->emit("__device__ ");
+
+        // Preserve user-written [ForceInline] as a downstream CUDA hint instead of expanding
+        // the function in Slang. Everything else is deliberately noinline in this experimental
+        // build to measure the best compile-time upside of minimizing downstream body growth.
+        if (inst->findDecoration<IRUserForceInlineDecoration>())
+            m_writer->emit("__forceinline__ ");
+        else
+            m_writer->emit("__noinline__ ");
     }
 }
 

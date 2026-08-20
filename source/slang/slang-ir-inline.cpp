@@ -1144,19 +1144,32 @@ struct ForceInliningPass : InliningPassBase
 {
     typedef InliningPassBase Super;
 
-    ForceInliningPass(IRModule* module)
-        : Super(module)
+    ForceInliningPass(IRModule* module, bool deferUserForceInline = false)
+        : Super(module), m_deferUserForceInline(deferUserForceInline)
     {
     }
 
     bool shouldInline(CallSiteInfo const& info)
     {
-        if (info.callee->findDecoration<IRForceInlineDecoration>() ||
-            info.callee->findDecoration<IRUnsafeForceInlineEarlyDecoration>() ||
+        if (info.callee->findDecoration<IRUnsafeForceInlineEarlyDecoration>() ||
             info.callee->findDecoration<IRIntrinsicOpDecoration>())
             return true;
+        if (info.callee->findDecoration<IRForceInlineDecoration>())
+        {
+            if (m_deferUserForceInline &&
+                info.callee->findDecoration<IRUserForceInlineDecoration>())
+            {
+                // CUDA does not support dynamic initialization of device globals. Keep
+                // force-inlining calls that form global constant initializers so they remain
+                // valid constant expressions; defer ordinary function-body calls to NVRTC.
+                return info.call->getParent() == m_module->getModuleInst();
+            }
+            return true;
+        }
         return false;
     }
+
+    bool m_deferUserForceInline;
 };
 
 void performForceInlining(IRModule* module)
@@ -1164,6 +1177,14 @@ void performForceInlining(IRModule* module)
     SLANG_PROFILE;
 
     ForceInliningPass pass(module);
+    pass.considerAllCallSites();
+}
+
+void performForceInlining(IRModule* module, bool deferUserForceInline)
+{
+    SLANG_PROFILE;
+
+    ForceInliningPass pass(module, deferUserForceInline);
     pass.considerAllCallSites();
 }
 

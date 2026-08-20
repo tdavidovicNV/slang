@@ -1380,6 +1380,7 @@ void copyOriginalDecorations(IRInst* origFunc, IRInst* diffFunc)
         switch (decor->getOp())
         {
         case kIROp_ForceInlineDecoration:
+        case kIROp_UserForceInlineDecoration:
             cloneDecoration(decor, diffFunc);
             break;
         }
