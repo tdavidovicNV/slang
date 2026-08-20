@@ -18,6 +18,16 @@
       }
     },
     {
+      "name": "shipping-config",
+      "inherits": "default",
+      "description": "Set the two performance-relevant settings that a default Release build otherwise diverges from the published binaries on (LTO on, standard-module develop build off; see issue #12645). Not a full reproduction of release.yml (which also selects generators, examples, and LLVM flavor). Build with the 'shipping-config-release' build preset.",
+      "binaryDir": "${sourceDir}/build.shipping",
+      "cacheVariables": {
+        "SLANG_ENABLE_RELEASE_LTO": "ON",
+        "SLANG_STANDARD_MODULE_DEVELOP_BUILD": "OFF"
+      }
+    },
+    {
       "name": "emscripten",
       "description": "Emscripten-based Wasm build",
       "generator": "Ninja Multi-Config",
@@ -181,6 +191,11 @@
       "name": "minSizeRel",
       "configurePreset": "default",
       "configuration": "MinSizeRel"
+    },
+    {
+      "name": "shipping-config-release",
+      "configurePreset": "shipping-config",
+      "configuration": "Release"
     },
     {
       "name": "vs2022-debug",

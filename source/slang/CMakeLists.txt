@@ -242,6 +242,14 @@ set_target_properties(copy_slang_headers PROPERTIES FOLDER "generated")
 
 set(slang_build_args
     USE_EXTRA_WARNINGS
+    EXTRA_COMPILE_DEFINITIONS_PRIVATE
+    # Record the two build settings that make a local Release build diverge from the published
+    # binaries (see #12645) so `slangc -v` can report what the binary actually is. LTO is applied
+    # per-config (INTERPROCEDURAL_OPTIMIZATION_{RELEASE,RELWITHDEBINFO} in cmake/SlangTarget.cmake),
+    # so mirror that condition rather than the raw cache bool — a Debug binary never gets LTO even
+    # when SLANG_ENABLE_RELEASE_LTO is ON.
+    "SLANG_BUILD_LTO_ENABLED=$<AND:$<BOOL:${SLANG_ENABLE_RELEASE_LTO}>,$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>>"
+    "SLANG_BUILD_STANDARD_MODULE_DEVELOP=$<BOOL:${SLANG_STANDARD_MODULE_DEVELOP_BUILD}>"
     EXTRA_COMPILE_OPTIONS_PRIVATE
     # a warning is disabled for a memset boundary check.
     # everything looked fine and it is unclear why the checking fails
