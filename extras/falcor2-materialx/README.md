@@ -156,6 +156,14 @@ generated source and PTX; we have not yet traced the first divergent Slang IR
 pass, so it should be treated as the leading hypothesis rather than a confirmed
 compiler diagnosis.
 
+This source-ownership experiment was deliberately focused on `eval_pdf`. We
+did not attempt the corresponding reconstruction of V10's manually unrolled
+and scalarized `sample` and `eval` implementations through handwritten generic
+code. That is also a major concern: the substantial V10 gains for those
+operations currently depend on bespoke generated schedules, and we want a path
+to expose the same static dataflow without maintaining separate generated
+algorithms.
+
 ## Advice requested
 
 The checked-in source and freshly dumped PTX should make it possible to assess
