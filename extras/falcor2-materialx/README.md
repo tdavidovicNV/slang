@@ -119,6 +119,43 @@ Every run creates a unique directory below
 Useful smoke overrides are `-Repetitions 1 -Warmup 20 -Samples 10`. Keep the
 defaults for results intended for comparison.
 
+## What we tried
+
+We first moved the complete `eval_pdf` algorithm into ordinary handwritten
+Slang. The generated material retained only two literal 11-slot traversals and
+a concrete one-line adapter:
+
+```slang
+public float eval_pdf(const SurfaceInteraction si, const float3 wo_ws)
+{
+    return this.mx_eval_pdf_policy(si, wo_ws);
+}
+```
+
+That experiment succeeded. It preserved V10's 104-register, zero-local-memory,
+zero-call PTX and measured 0.7811 versus 0.7743 ms for V10. It demonstrates that
+the algorithm itself can remain handwritten without a meaningful runtime cost.
+The remaining generated seam, however, is still the concrete method declaration
+above.
+
+We then tried to remove even that declaration. A token-free generic extension
+supplied the identical `[ForceInline]` method for a generated concrete material
+through its `IMaterialInstance` conformance. This version compiled, retained all
+11 BSDF occurrences, and passed default/thick/thin parity, but `eval_pdf`
+regressed from 0.7856 to 5.8718 ms (7.47x). Its PTX grew from roughly 440 to
+719 KiB, retained both `material_eval_pdf_0` and the MaterialX graph as callable
+functions, and contained 124 local loads and 337 local stores. The concrete
+adapter had no surviving calls or local-memory instructions.
+
+Our current hypothesis is that the generic-extension/interface-witness path is
+not fully specialized, devirtualized, or force-inlined before CUDA lowering.
+Once the material and graph calls remain outlined, their aggregate state stays
+addressable and NVRTC cannot scalar-replace it across those boundaries, causing
+the local-memory traffic and runtime cliff. This attribution comes from the
+generated source and PTX; we have not yet traced the first divergent Slang IR
+pass, so it should be treated as the leading hypothesis rather than a confirmed
+compiler diagnosis.
+
 ## Advice requested
 
 The checked-in source and freshly dumped PTX should make it possible to assess
@@ -142,4 +179,3 @@ guidance on:
 The target architecture is not required to reproduce the exact timing ratios.
 The important comparison is the same unpruned material, same operations, same
 compiler/build, and the generated-source/PTX delta between vanilla and V10.
-
