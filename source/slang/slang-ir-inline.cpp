@@ -1167,6 +1167,45 @@ void performForceInlining(IRModule* module)
     pass.considerAllCallSites();
 }
 
+struct TrivialConstructorInliningPass : InliningPassBase
+{
+    typedef InliningPassBase Super;
+
+    // Keep this pass limited to constructors whose duplication cannot materially grow a caller.
+    // Larger constructors remain available to the downstream target compiler's normal inliner.
+    static const UInt kMaxInstructionCount = 32;
+
+    TrivialConstructorInliningPass(IRModule* module)
+        : Super(module)
+    {
+    }
+
+    bool shouldInline(CallSiteInfo const& info)
+    {
+        if (!info.callee->findDecoration<IRConstructorDecoration>() ||
+            !info.callee->findDecoration<IRReadNoneDecoration>())
+            return false;
+
+        UInt instructionCount = 0;
+        for (auto block : info.callee->getBlocks())
+        {
+            for (auto inst : block->getChildren())
+            {
+                SLANG_UNUSED(inst);
+                if (++instructionCount > kMaxInstructionCount)
+                    return false;
+            }
+        }
+        return true;
+    }
+};
+
+void performTrivialConstructorInlining(IRModule* module)
+{
+    TrivialConstructorInliningPass pass(module);
+    pass.considerAllCallSites();
+}
+
 bool performForceInlining(IRGlobalValueWithCode* func)
 {
     ForceInliningPass pass(func->getModule());

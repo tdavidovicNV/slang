@@ -22,6 +22,9 @@ bool performMandatoryEarlyInlining(IRModule* module, HashSet<IRInst*>* modifiedF
 /// Inline any call sites to functions marked `[ForceInline]`
 void performForceInlining(IRModule* module);
 
+/// Inline small, read-none constructor calls so aggregate simplification can see their values.
+void performTrivialConstructorInlining(IRModule* module);
+
 /// Inline any call sites to functions marked `[ForceInline]` inside `func`.
 bool performForceInlining(IRGlobalValueWithCode* func);
 

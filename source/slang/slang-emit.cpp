@@ -2620,6 +2620,8 @@ Result linkAndOptimizeIR(
 
     SLANG_PASS(eliminateMultiLevelBreak, targetProgram);
 
+    SLANG_PASS(performTrivialConstructorInlining);
+
     if (!fastIRSimplificationOptions.minimalOptimization)
     {
         IRSimplificationOptions simplificationOptions = fastIRSimplificationOptions;
